@@ -4,9 +4,24 @@
 
 This independent fork of [Meetily Community 0.5.1](https://github.com/Zackriya-Solutions/meetily) adds on-demand translation after a meeting. It uses [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b) through [Ollama](https://ollama.com/download/mac) to create a read-only English copy of your saved text. Your Spanish originals stay intact, and you don’t need the recording to translate them.
 
-> **Get Meetily Translate**<br>
-> A normal clone of this repository checks out `main`, which includes the translation features. Build the macOS app from this source. Standard Meetily installers do not include these changes.<br>
-> [Build on Apple silicon](#build-on-apple-silicon) · [Translate a meeting](#translate-a-meeting) · [How it works](#how-it-works)
+> **[Download Meetily Translate 0.5.1 for Apple silicon (.dmg)](https://github.com/dnldcs/meetily-translate/releases/download/v0.5.1-translate.1/Meetily-Translate-0.5.1-arm64.dmg)**<br>
+> macOS 14.2 or later · 42.8 MiB · [Release notes and SHA-256](https://github.com/dnldcs/meetily-translate/releases/tag/v0.5.1-translate.1)<br>
+> [Install the app](#install-the-app) · [Translate a meeting](#translate-a-meeting) · [Build from source](#build-on-apple-silicon)
+
+## Install the app
+
+1. Download the **[Apple silicon DMG](https://github.com/dnldcs/meetily-translate/releases/download/v0.5.1-translate.1/Meetily-Translate-0.5.1-arm64.dmg)**. Choose the `.dmg` file if you’re browsing GitHub Releases. The source archives are for developers.
+2. Open the disk image, drag **Meetily Translate** into **Applications**, then eject the image. You can keep the original Meetily installed. Each app has a [separate meeting library](#separate-library).
+3. Open **Meetily Translate** from **Applications**. Finish setup and grant recording permissions when prompted.
+4. For translation, [install Ollama](https://ollama.com/download/mac) and download `qwen3.5:9b` as described [below](#translate-a-meeting). Ollama and the AI models are separate downloads. You don’t need Xcode or any build tools.
+
+**First launch on macOS.** This independent release uses an ad hoc signature and has no Apple notarization. If macOS can’t verify the developer, check the download against the [release checksum](https://github.com/dnldcs/meetily-translate/releases/tag/v0.5.1-translate.1). Only if you trust the app, follow [Apple’s instructions](https://support.apple.com/en-us/102445) for **System Settings → Privacy & Security → Open Anyway** after the first launch attempt.
+
+To check a download saved in your Downloads folder, run this in Terminal and compare the result with the SHA-256 on the release page.
+
+```sh
+shasum -a 256 ~/Downloads/Meetily-Translate-0.5.1-arm64.dmg
+```
 
 ## What changed
 
@@ -56,7 +71,7 @@ Meetily Translate can run alongside Meetily. It starts with an empty library. Au
 
 ## Build on Apple silicon
 
-Use full Xcode with first launch completed, Rust and Cargo, CMake, Node.js 22 and pnpm 9.15.9. Run these commands in Terminal to build the local summary helper and desktop app. The build downloads FFmpeg if the required binary is missing.
+A normal clone checks out `main` with translation included. For an optional source build, use full Xcode with first launch completed, Rust and Cargo, CMake, Node.js 22 and pnpm 9.15.9. Run these commands in Terminal to build the local summary helper and desktop app. The build downloads FFmpeg if the required binary is missing. The published DMG uses a standalone FFmpeg 8.1.4 build. Its source, build commands and license are in the disk image’s **Licenses** folder.
 
 ```sh
 (
