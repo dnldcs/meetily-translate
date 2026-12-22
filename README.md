@@ -4,8 +4,8 @@
 
 This independent fork of [Meetily Community 0.5.1](https://github.com/Zackriya-Solutions/meetily) adds on-demand translation after a meeting. It uses [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b) through [Ollama](https://ollama.com/download/mac) to create a read-only English copy of your saved text. Your Spanish originals stay intact, and you don’t need the recording to translate them.
 
-> **Get the modified app**<br>
-> The translation code lives on [`feature/local-spanish-english`](https://github.com/dnldcs/meetily-translate/tree/feature/local-spanish-english). The `main` branch and standard Meetily downloads contain the base app.<br>
+> **Get Meetily Translate**<br>
+> A normal clone of this repository checks out `main`, which includes the translation features. Build the macOS app from this source. Standard Meetily installers do not include these changes.<br>
 > [Build on Apple silicon](#build-on-apple-silicon) · [Translate a meeting](#translate-a-meeting) · [How it works](#how-it-works)
 
 ## What changed
@@ -35,7 +35,7 @@ This independent fork of [Meetily Community 0.5.1](https://github.com/Zackriya-S
 
 ## How it works
 
-The [translation panel](https://github.com/dnldcs/meetily-translate/blob/feature/local-spanish-english/frontend/src/components/MeetingDetails/TranslationPanel.tsx) starts a [Rust worker](https://github.com/dnldcs/meetily-translate/tree/feature/local-spanish-english/frontend/src-tauri/src/translation) through Tauri.
+The [translation panel](frontend/src/components/MeetingDetails/TranslationPanel.tsx) starts a [Rust worker](frontend/src-tauri/src/translation) through Tauri.
 
 1. The worker reads all saved turns in order from SQLite. For summaries, it prefers saved BlockNote edits and can also read Markdown and older section formats.
 2. It sends text to Ollama at `127.0.0.1:11434` in batches of up to eight pieces and 1,800 characters. It checks the local model, disables proxies and redirects, and uses [structured output](https://docs.ollama.com/capabilities/structured-outputs) to match each translation to its source. There is no cloud fallback for translation.
@@ -61,7 +61,7 @@ Use full Xcode with first launch completed, Rust and Cargo, CMake, Node.js 22 an
 ```sh
 (
   set -e
-  git clone --branch feature/local-spanish-english --single-branch https://github.com/dnldcs/meetily-translate.git
+  git clone https://github.com/dnldcs/meetily-translate.git
   cd meetily-translate
 
   export CMAKE_DISABLE_FIND_PACKAGE_OpenSSL=TRUE
@@ -77,7 +77,7 @@ Use full Xcode with first launch completed, Rust and Cargo, CMake, Node.js 22 an
 )
 ```
 
-Drag **Meetily Translate.app** from the folder that opens into **Applications**. This build uses a local ad hoc signature and has no Apple notarization. See the [build and test guide](https://github.com/dnldcs/meetily-translate/blob/feature/local-spanish-english/docs/TRANSLATION.md) for verification commands and a sample workflow.
+Drag **Meetily Translate.app** from the folder that opens into **Applications**. This build uses a local ad hoc signature and has no Apple notarization. See the [build and test guide](docs/TRANSLATION.md) for verification commands and a sample workflow.
 
 ## Credits and license
 

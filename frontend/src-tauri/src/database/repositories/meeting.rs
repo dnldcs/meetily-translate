@@ -245,6 +245,14 @@ async fn delete_meeting_with_transaction(
         return Ok(false);
     }
 
+    // Also remove partial translations when a meeting is removed mid-job.
+    for statement in [
+        "DELETE FROM translation_checkpoints WHERE meeting_id = ?",
+        "DELETE FROM translation_documents WHERE meeting_id = ?",
+    ] {
+        sqlx::query(statement).bind(meeting_id).execute(&mut *transaction).await?;
+    }
+
     // Delete from related tables in proper order
     // 1. Delete from transcript_chunks
     sqlx::query("DELETE FROM transcript_chunks WHERE meeting_id = ?")

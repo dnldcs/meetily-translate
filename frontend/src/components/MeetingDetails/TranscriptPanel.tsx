@@ -14,6 +14,8 @@ interface TranscriptPanelProps {
   onOpenMeetingFolder: () => Promise<void>;
   isRecording: boolean;
   disableAutoScroll?: boolean;
+  onOpenTranslation?: () => void;
+  onSeek?: (seconds: number) => void;
 
   // Optional pagination props (when using virtualization)
   usePagination?: boolean;
@@ -38,6 +40,8 @@ export function TranscriptPanel({
   onOpenMeetingFolder,
   isRecording,
   disableAutoScroll = false,
+  onOpenTranslation,
+  onSeek,
   usePagination = false,
   segments,
   hasMore,
@@ -64,6 +68,13 @@ export function TranscriptPanel({
     }));
   }, [transcripts, usePagination, segments]);
 
+  const seekableIds = useMemo(() => new Set(
+    transcripts
+      .filter(transcript => typeof transcript.audio_start_time === 'number' &&
+        Number.isFinite(transcript.audio_start_time) && transcript.audio_start_time >= 0)
+      .map(transcript => transcript.id),
+  ), [transcripts]);
+
   return (
     <div className="flex h-full min-w-0 w-full bg-white flex-col relative @container">
       {/* Title area */}
@@ -75,6 +86,7 @@ export function TranscriptPanel({
           meetingId={meetingId}
           meetingFolderPath={meetingFolderPath}
           onRefetchTranscripts={onRefetchTranscripts}
+          onOpenTranslation={onOpenTranslation}
         />
       </div>
 
@@ -94,6 +106,8 @@ export function TranscriptPanel({
           totalCount={totalCount}
           loadedCount={loadedCount}
           onLoadMore={onLoadMore}
+          onSeek={onSeek}
+          seekableIds={seekableIds}
         />
       </div>
 

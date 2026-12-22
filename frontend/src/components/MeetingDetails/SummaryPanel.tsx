@@ -7,6 +7,8 @@ import { ModelConfig } from '@/components/ModelSettingsModal';
 import { SummaryGeneratorButtonGroup } from './SummaryGeneratorButtonGroup';
 import { SummaryUpdaterButtonGroup } from './SummaryUpdaterButtonGroup';
 import Analytics from '@/lib/analytics';
+import { invoke } from '@tauri-apps/api/core';
+import { translationJobActive, type MeetingTranslations } from './translation-view-data';
 import { useEffect, useRef, useState, RefObject } from 'react';
 import { toast } from 'sonner';
 import { Languages, ChevronDown } from 'lucide-react';
@@ -53,6 +55,9 @@ interface SummaryPanelProps {
   selectedTemplate: string;
   onTemplateSelect: (templateId: string, templateName: string) => void;
   isModelConfigLoading?: boolean;
+  onOpenTranslation?: () => void;
+  prepareEnglishSummary?: boolean;
+  onExitEnglishSummary?: () => void;
   onOpenModelSettings?: (openFn: () => void) => void;
 }
 
@@ -84,10 +89,20 @@ export function SummaryPanel({
   onTemplateSelect,
   isModelConfigLoading = false,
   onOpenModelSettings,
+  onOpenTranslation,
+  prepareEnglishSummary = false,
+  onExitEnglishSummary,
 }: SummaryPanelProps) {
   const [summaryLang, setSummaryLang] = useState<string | null>(null);
   const [summaryLangStorage, setSummaryLangStorage] = useState<SummaryLanguageStorage>('metadata');
   const [langPickerOpen, setLangPickerOpen] = useState(false);
+  const openTranslationModelSettings = useRef<(() => void) | null>(null);
+  const registerModelSettings = (openSettings: () => void) => {
+    openTranslationModelSettings.current = openSettings;
+    onOpenModelSettings?.(openSettings);
+  };
+  const localGenerationPending = useRef(false);
+  const [localGenerationPreparing, setLocalGenerationPreparing] = useState(false);
   const languageLoadVersionRef = useRef(0);
   const activeMeetingIdRef = useRef(meeting.id);
   const languageSaveVersionRef = useRef(0);
@@ -213,6 +228,35 @@ export function SummaryPanel({
   const isSummaryLoading = summaryStatus === 'processing' || summaryStatus === 'summarizing' || summaryStatus === 'regenerating';
   const hasSummary = hasVisibleSummaryContent(aiSummary);
 
+  const useLocalEnglishFlow = prepareEnglishSummary && !hasSummary;
+  const localModelReady = modelConfig.provider === 'builtin-ai' && !!modelConfig.model;
+
+  const generateLocalEnglish = async (prompt: string) => {
+    if (!localModelReady || isModelConfigLoading || localGenerationPending.current ||
+        isSummaryLoading || hasSummary || isSummaryDirty || isSaving) return;
+    localGenerationPending.current = true;
+    setLocalGenerationPreparing(true);
+    try {
+      const current = await invoke<MeetingTranslations>('translation_read', { meetingId: meeting.id });
+      if (current.hasSummary || translationJobActive(current.job)) {
+        toast.info(current.hasSummary ? 'The meeting already has a saved summary.' : 'Wait for translation to finish.');
+        return;
+      }
+      const saved = await saveMeetingSummaryLanguage(meeting.id, 'en');
+      if (saved.language !== 'en') throw new Error('English could not be selected for the summary.');
+      languageLoadVersionRef.current += 1;
+      setSummaryLang(saved.language);
+      setSummaryLangStorage(saved.storage);
+      addRecent('en');
+      await onGenerateSummary(prompt);
+    } catch (err) {
+      toast.error('Could not prepare the English summary', { description: String(err) });
+    } finally {
+      localGenerationPending.current = false;
+      setLocalGenerationPreparing(false);
+    }
+  };
+
   const languageSlot = (
     <Popover open={langPickerOpen} onOpenChange={setLangPickerOpen}>
       <PopoverTrigger asChild>
@@ -251,7 +295,7 @@ export function SummaryPanel({
               modelConfig={modelConfig}
               setModelConfig={setModelConfig}
               onSaveModelConfig={onSaveModelConfig}
-              onGenerateSummary={onGenerateSummary}
+              onGenerateSummary={useLocalEnglishFlow ? generateLocalEnglish : onGenerateSummary}
               onStopGeneration={onStopGeneration}
               customPrompt={customPrompt}
               summaryStatus={summaryStatus}
@@ -260,11 +304,20 @@ export function SummaryPanel({
               onTemplateSelect={onTemplateSelect}
               hasTranscripts={transcripts.length > 0}
               hasSummary={hasSummary}
-              isModelConfigLoading={isModelConfigLoading}
-              onOpenModelSettings={onOpenModelSettings}
-              languageSlot={transcripts.length > 0 || hasSummary ? languageSlot : undefined}
+              isModelConfigLoading={isModelConfigLoading || localGenerationPreparing}
+              generateDisabled={useLocalEnglishFlow && !localModelReady}
+              generateLabel={useLocalEnglishFlow ? 'Generate English summary' : undefined}
+              onOpenModelSettings={registerModelSettings}
+              languageSlot={!useLocalEnglishFlow && (transcripts.length > 0 || hasSummary) ? languageSlot : undefined}
             />
           </div>
+
+          {onOpenTranslation && (
+            <Button variant="outline" size="sm" className="border-blue-200 bg-blue-50 text-blue-800"
+              disabled={localGenerationPreparing} onClick={onOpenTranslation}>
+              <Languages /> Translate to English
+            </Button>
+          )}
 
           {hasSummary && !isSummaryLoading && (
             <div className="flex-shrink-0">
@@ -285,6 +338,30 @@ export function SummaryPanel({
             <div className="inline-block animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500 mb-4"></div>
             <p className="text-gray-600">Generating AI Summary...</p>
           </div>
+        </div>
+      ) : useLocalEnglishFlow ? (
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-auto p-5 text-center">
+          <h2 className="font-semibold text-slate-900">Generate English summary</h2>
+          <p className="max-w-sm text-sm text-slate-600">
+            {localModelReady
+              ? 'Generate a new English summary from the saved transcript using Built-in AI.'
+              : 'Select a downloaded Built-in AI model in AI Model to generate your summary locally.'}
+          </p>
+          {summaryError && <p role="alert" className="text-sm text-red-700">{summaryError}</p>}
+          <Button
+            size="sm"
+            variant="blue"
+            disabled={isModelConfigLoading || localGenerationPreparing}
+            onClick={() => {
+              if (localModelReady) void generateLocalEnglish(customPrompt);
+              else openTranslationModelSettings.current?.();
+            }}
+          >
+            {localGenerationPreparing ? 'Preparing…' : localModelReady ? 'Generate English summary' : 'Choose Built-in AI model'}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={localGenerationPreparing} onClick={onExitEnglishSummary}>
+            Back to summary options
+          </Button>
         </div>
       ) : !hasSummary ? (
         <EmptyStateSummary

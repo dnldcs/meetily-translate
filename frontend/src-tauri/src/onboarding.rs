@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 use tauri_plugin_store::StoreExt;
 use log::{info, warn, error};
 use anyhow::Result;
@@ -191,16 +191,23 @@ pub async fn complete_onboarding<R: Runtime>(
     }
     info!("Saved builtin-ai model config: model={}", model);
 
-    // Save transcription model config (parakeet provider) - always parakeet
+    // Prefer Spanish-capable Whisper when the isolated library already has the weights.
+    let has_whisper = app.path().app_data_dir().is_ok_and(|p|
+        p.join("models/ggml-large-v3-q5_0.bin").is_file());
+    let (provider, transcription_model) = if has_whisper {
+        ("localWhisper", "large-v3-q5_0")
+    } else {
+        ("parakeet", crate::config::DEFAULT_PARAKEET_MODEL)
+    };
     if let Err(e) = SettingsRepository::save_transcript_config(
         pool,
-        "parakeet",
-        crate::config::DEFAULT_PARAKEET_MODEL,
+        provider,
+        transcription_model,
     ).await {
         error!("Failed to save transcription model config: {}", e);
         return Err(format!("Failed to save transcription model config: {}", e));
     }
-    info!("Saved transcription model config: provider=parakeet, model={}", crate::config::DEFAULT_PARAKEET_MODEL);
+    info!("Saved local transcription config for {}", provider);
 
     // Step 2: Only NOW mark onboarding as complete (after DB operations succeed)
     let mut status = load_onboarding_status(&app)

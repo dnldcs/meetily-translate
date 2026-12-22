@@ -3,7 +3,7 @@
 import { useState, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
-import { Copy, FolderOpen, RefreshCw } from 'lucide-react';
+import { Copy, FolderOpen, Languages, RefreshCw } from 'lucide-react';
 import Analytics from '@/lib/analytics';
 import { RetranscribeDialog } from './RetranscribeDialog';
 import { useConfig } from '@/contexts/ConfigContext';
@@ -11,6 +11,7 @@ import { useConfig } from '@/contexts/ConfigContext';
 
 interface TranscriptButtonGroupProps {
   transcriptCount: number;
+  onOpenTranslation?: () => void;
   onCopyTranscript: () => void;
   onOpenMeetingFolder: () => Promise<void>;
   meetingId?: string;
@@ -21,6 +22,7 @@ interface TranscriptButtonGroupProps {
 
 export function TranscriptButtonGroup({
   transcriptCount,
+  onOpenTranslation,
   onCopyTranscript,
   onOpenMeetingFolder,
   meetingId,
@@ -38,7 +40,7 @@ export function TranscriptButtonGroup({
   }, [onRefetchTranscripts]);
 
   return (
-    <div className="flex items-center justify-center w-full gap-2">
+    <div className="flex items-center justify-center w-full flex-wrap gap-2">
       <ButtonGroup>
         <Button
           variant="outline"
@@ -85,6 +87,12 @@ export function TranscriptButtonGroup({
           </Button>
         )}
       </ButtonGroup>
+      {onOpenTranslation && (
+        <Button size="sm" variant="outline" className="border-blue-200 bg-blue-50 text-blue-800"
+          onClick={onOpenTranslation}>
+          <Languages /> Translate to English
+        </Button>
+      )}
 
       {betaFeatures.importAndRetranscribe && meetingId && meetingFolderPath && (
         <RetranscribeDialog

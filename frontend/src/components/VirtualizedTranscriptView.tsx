@@ -27,6 +27,8 @@ export interface VirtualizedTranscriptViewProps {
     showConfidence?: boolean;
     /** Completely disable auto-scroll behavior (for meeting details page) */
     disableAutoScroll?: boolean;
+    onSeek?: (seconds: number) => void;
+    seekableIds?: ReadonlySet<string>;
 
     // Pagination props (infinite scroll)
     hasMore?: boolean;
@@ -71,6 +73,7 @@ const TranscriptSegment = memo(function TranscriptSegment({
     confidence,
     isStreaming,
     showConfidence,
+    onSeek,
 }: {
     id: string;
     timestamp: number;
@@ -78,6 +81,7 @@ const TranscriptSegment = memo(function TranscriptSegment({
     confidence?: number;
     isStreaming: boolean;
     showConfidence: boolean;
+    onSeek?: (seconds: number) => void;
 }) {
     const displayText = cleanStopWords(text) || (text.trim() === '' ? '[Silence]' : text);
 
@@ -85,11 +89,24 @@ const TranscriptSegment = memo(function TranscriptSegment({
         <div id={`segment-${id}`} className="mb-3">
             <div className="flex items-start gap-2">
                 <Tooltip>
-                    <TooltipTrigger>
-                        <span className="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">
-                            {formatRecordingTime(timestamp)}
-                        </span>
-                    </TooltipTrigger>
+                    {onSeek && Number.isFinite(timestamp) && timestamp >= 0 ? (
+                        <TooltipTrigger asChild>
+                            <button
+                                type="button"
+                                className="mt-1 min-w-[50px] shrink-0 rounded text-xs text-blue-700 hover:bg-blue-50"
+                                aria-label={`Seek recording to ${formatRecordingTime(timestamp)}`}
+                                onClick={() => onSeek(timestamp)}
+                            >
+                                {formatRecordingTime(timestamp)}
+                            </button>
+                        </TooltipTrigger>
+                    ) : (
+                        <TooltipTrigger>
+                            <span className="text-xs text-gray-400 mt-1 flex-shrink-0 min-w-[50px]">
+                                {formatRecordingTime(timestamp)}
+                            </span>
+                        </TooltipTrigger>
+                    )}
                     <TooltipContent>
                         {confidence !== undefined && showConfidence && (
                             <ConfidenceIndicator confidence={confidence} showIndicator={showConfidence} />
@@ -124,6 +141,8 @@ export const VirtualizedTranscriptView: React.FC<VirtualizedTranscriptViewProps>
     totalCount = 0,
     loadedCount = 0,
     onLoadMore,
+    onSeek,
+    seekableIds,
 }) => {
     // Create scroll ref first - shared between virtualizer and auto-scroll hook
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -296,6 +315,7 @@ export const VirtualizedTranscriptView: React.FC<VirtualizedTranscriptViewProps>
                                         confidence={segment.confidence}
                                         isStreaming={isStreaming}
                                         showConfidence={showConfidence}
+                                        onSeek={!seekableIds || seekableIds.has(segment.id) ? onSeek : undefined}
                                     />
                                 </div>
                             );
@@ -352,6 +372,7 @@ export const VirtualizedTranscriptView: React.FC<VirtualizedTranscriptViewProps>
                                         confidence={segment.confidence}
                                         isStreaming={isStreaming}
                                         showConfidence={showConfidence}
+                                        onSeek={!seekableIds || seekableIds.has(segment.id) ? onSeek : undefined}
                                     />
                                 </motion.div>
                             );

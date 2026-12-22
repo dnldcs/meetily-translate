@@ -24,7 +24,7 @@ pub fn set_bundled_templates_dir(path: PathBuf) {
 /// - Linux: ~/.config/Meetily/templates/
 fn get_custom_templates_dir() -> Option<PathBuf> {
     let mut path = dirs::data_dir()?;
-    path.push("Meetily");
+    path.push("com.dnldcs.meetily-translate");
     path.push("templates");
     Some(path)
 }
