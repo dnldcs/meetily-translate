@@ -2,7 +2,7 @@
 
 **Spanish → English for saved meeting transcripts and summaries, running locally on macOS.**
 
-This independent fork of [Meetily Community 0.5.1](https://github.com/Zackriya-Solutions/meetily) adds on-demand translation after a meeting. It uses [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b) through [Ollama](https://ollama.com/download/mac) to create a read-only English copy of your saved text. Your Spanish originals stay intact, and you don’t need the recording to translate them.
+[Meetily Translate](https://github.com/dnldcs/meetily-translate) is an independent fork of [Meetily Community 0.5.1](#credits-and-license). It adds on-demand translation after a meeting and uses [Qwen3.5 9B](https://ollama.com/library/qwen3.5:9b) through [Ollama](https://ollama.com/download/mac) to create a read-only English copy of your saved text. Your Spanish originals stay intact, and you don’t need the recording to translate them.
 
 > **[Download Meetily Translate 0.5.1 for Apple silicon (.dmg)](https://github.com/dnldcs/meetily-translate/releases/download/v0.5.1-translate.1/Meetily-Translate-0.5.1-arm64.dmg)**<br>
 > macOS 14.2 or later · 42.8 MiB · [Release notes and SHA-256](https://github.com/dnldcs/meetily-translate/releases/tag/v0.5.1-translate.1)<br>
@@ -96,4 +96,8 @@ Drag **Meetily Translate.app** from the folder that opens into **Applications**.
 
 ## Credits and license
 
-Based on [Meetily](https://github.com/Zackriya-Solutions/meetily) by Zackriya Solutions and its contributors. Distributed under the [MIT license](LICENSE.md). Thanks to the whisper.cpp, Screenpipe and transcribe-rs contributors, NVIDIA for Parakeet, and istupakov for the ONNX conversion.
+**Original project.** Zackriya Solutions and its contributors created Meetily Community. The [original Meetily website](https://meetily.ai) and [upstream GitHub repository](https://github.com/Zackriya-Solutions/meetily) belong to that project.
+
+**This fork.** [dnldcs/meetily-translate](https://github.com/dnldcs/meetily-translate) adds local Spanish-to-English translation. Its [releases](https://github.com/dnldcs/meetily-translate/releases) are maintained independently.
+
+Meetily Translate is distributed under the [MIT license](LICENSE.md). Thanks to the whisper.cpp, Screenpipe and transcribe-rs contributors, NVIDIA for Parakeet, and istupakov for the ONNX conversion.
