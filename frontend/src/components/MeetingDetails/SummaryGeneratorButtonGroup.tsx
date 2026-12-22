@@ -34,6 +34,8 @@ interface SummaryGeneratorButtonGroupProps {
   onTemplateSelect: (templateId: string, templateName: string) => void;
   hasTranscripts?: boolean;
   hasSummary?: boolean;
+  generateDisabled?: boolean;
+  generateLabel?: string;
   isModelConfigLoading?: boolean;
   onOpenModelSettings?: (openFn: () => void) => void;
 }
@@ -51,6 +53,8 @@ export function SummaryGeneratorButtonGroup({
   onTemplateSelect,
   hasTranscripts = true,
   hasSummary = false,
+  generateDisabled = false,
+  generateLabel,
   isModelConfigLoading = false,
   onOpenModelSettings,
   languageSlot
@@ -103,14 +107,14 @@ export function SummaryGeneratorButtonGroup({
           size="sm"
           className="bg-gradient-to-r from-blue-50 to-purple-50 hover:from-blue-100 hover:to-purple-100 border-blue-200 px-3 gap-2"
           onClick={() => {
-            Analytics.trackButtonClick('generate_summary', 'meeting_details');
+            if (!generateLabel) Analytics.trackButtonClick('generate_summary', 'meeting_details');
             void onGenerateSummary(customPrompt);
           }}
-          disabled={isModelConfigLoading}
+          disabled={isModelConfigLoading || generateDisabled}
           title={
             isModelConfigLoading
               ? 'Loading model configuration...'
-              : hasSummary ? 'Regenerate AI Summary' : 'Generate AI Summary'
+              : generateLabel ?? (hasSummary ? 'Regenerate AI Summary' : 'Generate AI Summary')
           }
         >
           {isModelConfigLoading ? (
@@ -121,7 +125,7 @@ export function SummaryGeneratorButtonGroup({
           ) : (
             <>
               <Sparkles size={18} />
-              <span className="hidden @[24rem]:inline">{hasSummary ? 'Regenerate Summary' : 'Generate Summary'}</span>
+              <span className="hidden @[24rem]:inline">{generateLabel ?? (hasSummary ? 'Regenerate Summary' : 'Generate Summary')}</span>
             </>
           )}
         </Button>

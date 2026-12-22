@@ -80,8 +80,8 @@ test('a new doodle path retries after an image failure', async () => {
 test('expanded logo keeps its text even when a doodle is available', async () => {
   await act(async () => { renderer = create(<Logo isCollapsed={false} doodlePath="/tmp/doodle.png" doodleDate="2026-11-09" />); });
   expect(renderer!.root.findAllByType('img')).toHaveLength(0);
-  expect(renderer!.root.findByType('button').props['aria-label']).toBe('About Meetily');
-  expect(renderer!.root.findByType('button').findByType('span').children).toEqual(['Meetily']);
+  expect(renderer!.root.findByType('button').props['aria-label']).toBe('About Meetily Translate');
+  expect(renderer!.root.findByType('button').findByType('span').children).toEqual(['Meetily Translate']);
 });
 
 for (const failedYesterday of [false, true]) {

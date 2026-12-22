@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { MeetingSummary, SummaryProcessResponse } from '@/types';
 import { useSidebar } from '@/components/Sidebar/SidebarProvider';
@@ -9,6 +9,8 @@ import { toast } from 'sonner';
 import { TranscriptPanel } from '@/components/MeetingDetails/TranscriptPanel';
 import { SummaryPanel } from '@/components/MeetingDetails/SummaryPanel';
 import { MeetingDetailsSplitView, type MeetingDetailsTab } from '@/components/MeetingDetails/MeetingDetailsSplitView';
+import { TranslationPanel } from '@/components/MeetingDetails/TranslationPanel';
+import { TranslationAudio, type TranslationAudioRef } from '@/components/MeetingDetails/TranslationAudio';
 import { ModelConfig } from '@/components/ModelSettingsModal';
 
 // Custom hooks
@@ -59,6 +61,13 @@ export default function PageContent({
   // State
   const [customPrompt, setCustomPrompt] = useState<string>('');
   const isRecording = false;
+  const [translationDocument, setTranslationDocument] = useState<MeetingDetailsTab>('transcript');
+  const [translationOpen, setTranslationOpen] = useState(false);
+  const [sourceRevision, setSourceRevision] = useState(0);
+  const [audioRevision, setAudioRevision] = useState(0);
+  const [prepareEnglishSummary, setPrepareEnglishSummary] = useState(false);
+  const recordingRef = useRef<TranslationAudioRef>(null);
+  const seekRecording = useCallback((seconds: number) => recordingRef.current?.seek(seconds), []);
   const [activeTab, setActiveTab] = useState<MeetingDetailsTab>('transcript');
 
   // Ref to store the modal open function from SummaryGeneratorButtonGroup
@@ -141,6 +150,40 @@ export default function PageContent({
     meeting,
   });
 
+  const summaryBusy = ['processing', 'summarizing', 'regenerating'].includes(summaryGeneration.summaryStatus);
+
+  useEffect(() => {
+    if (summaryGeneration.summaryStatus === 'completed') {
+      setPrepareEnglishSummary(false);
+      setSourceRevision(previous => previous + 1);
+    }
+  }, [summaryGeneration.summaryStatus]);
+
+  const openTranslation = (document: MeetingDetailsTab) => {
+    setTranslationDocument(document);
+    setTranslationOpen(true);
+  };
+
+  const showOriginal = (tab: MeetingDetailsTab) => {
+    manuallySelectedTabMeetingIdsRef.current.add(meeting.id);
+    setActiveTab(tab);
+    setTranslationOpen(false);
+  };
+
+  const refetchTranscriptsForTranslation = async () => {
+    try {
+      await onRefetchTranscripts?.();
+    } finally {
+      setAudioRevision(previous => previous + 1);
+      setSourceRevision(previous => previous + 1);
+    }
+  };
+
+  const saveSummaryForTranslation = async (summary: MeetingSummary) => {
+    await meetingData.handleSaveSummary(summary);
+    setSourceRevision(previous => previous + 1);
+  };
+
   // Track page view
   useEffect(() => {
     Analytics.trackPageView('meeting_details');
@@ -163,6 +206,7 @@ export default function PageContent({
       !shouldAutoGenerate
       || summaryGeneration.summaryStatus !== 'idle'
       || isModelConfigLoading
+      || prepareEnglishSummary
       || meetingData.transcripts.length === 0
       || autoGenerationStartedMeetingIdRef.current === meeting.id
     ) {
@@ -175,6 +219,7 @@ export default function PageContent({
     void summaryGeneration.handleGenerateSummary('');
   }, [
     shouldAutoGenerate,
+    prepareEnglishSummary,
     meeting.id,
     meetingData.transcripts.length,
     isModelConfigLoading,
@@ -192,7 +237,7 @@ export default function PageContent({
       transition={{ duration: 0.3, ease: 'easeOut' }}
       className="flex flex-col h-screen min-w-0 bg-gray-50"
     >
-      <div className="flex flex-1 min-w-0 overflow-hidden">
+      <div className={translationOpen ? 'hidden' : 'flex flex-1 min-h-0 min-w-0 overflow-hidden'}>
         <MeetingDetailsSplitView
           activeTab={activeTab}
           onTabChange={(tab) => {
@@ -217,7 +262,9 @@ export default function PageContent({
               onLoadMore={onLoadMore}
               meetingId={meeting.id}
               meetingFolderPath={meeting.folder_path}
-              onRefetchTranscripts={onRefetchTranscripts}
+              onRefetchTranscripts={refetchTranscriptsForTranslation}
+              onOpenTranslation={() => openTranslation('transcript')}
+              onSeek={meeting.folder_path ? seekRecording : undefined}
             />
           }
           summary={
@@ -227,7 +274,10 @@ export default function PageContent({
               summaryRef={meetingData.blockNoteSummaryRef}
               isSaving={meetingData.isSaving}
               isSummaryDirty={meetingData.isSummaryDirty}
-              onSaveAll={meetingData.saveAllChanges}
+              onSaveAll={async () => {
+                await meetingData.saveAllChanges();
+                setSourceRevision(previous => previous + 1);
+              }}
               onCopySummary={copyOperations.handleCopySummary}
               aiSummary={meetingData.aiSummary}
               summaryStatus={summaryGeneration.summaryStatus}
@@ -238,7 +288,7 @@ export default function PageContent({
               onGenerateSummary={summaryGeneration.handleGenerateSummary}
               onStopGeneration={summaryGeneration.handleStopGeneration}
               customPrompt={customPrompt}
-              onSaveSummary={meetingData.handleSaveSummary}
+              onSaveSummary={saveSummaryForTranslation}
               onSummaryChange={meetingData.handleSummaryChange}
               onDirtyChange={meetingData.setIsSummaryDirty}
               summaryError={summaryGeneration.summaryError}
@@ -249,10 +299,37 @@ export default function PageContent({
               onTemplateSelect={templates.handleTemplateSelection}
               isModelConfigLoading={isModelConfigLoading}
               onOpenModelSettings={handleRegisterModalOpen}
+              onOpenTranslation={() => openTranslation('summary')}
+              prepareEnglishSummary={prepareEnglishSummary}
+              onExitEnglishSummary={() => setPrepareEnglishSummary(false)}
             />
           }
         />
       </div>
+      <TranslationPanel
+        key={meeting.id}
+        meetingId={meeting.id}
+        title={meetingData.meetingTitle}
+        open={translationOpen}
+        document={translationDocument}
+        onDocumentChange={setTranslationDocument}
+        onShowOriginal={showOriginal}
+        onSeek={meeting.folder_path ? seekRecording : undefined}
+        transcriptCount={totalCount ?? meetingData.transcripts.length}
+        sourceRevision={sourceRevision}
+        summaryBusy={summaryBusy}
+        unsavedEdits={meetingData.isSummaryDirty || meetingData.isSaving}
+        onPrepareEnglishSummary={() => {
+          onAutoGenerateComplete?.();
+          setPrepareEnglishSummary(true);
+          showOriginal('summary');
+        }}
+      />
+      {meeting.folder_path && (
+        <footer className="flex shrink-0 justify-center border-t border-slate-200 bg-white px-4 py-2">
+          <TranslationAudio ref={recordingRef} meetingId={meeting.id} audioRevision={audioRevision} />
+        </footer>
+      )}
     </motion.div>
   );
 }

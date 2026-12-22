@@ -1,3 +1,5 @@
+> **Meetily Translate for macOS** · This branch adds local Spanish-to-English translation for saved transcripts and summaries using Ollama and Qwen3.5 9B. [Build and use the separate app](docs/TRANSLATION.md). The upstream download links below install standard Meetily.
+
 <div align="center" style="border-bottom: none">
     <h1>
         <img src="docs/Meetily-6.png" style="border-radius: 10px;" />
